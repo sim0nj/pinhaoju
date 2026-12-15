@@ -1,0 +1,80 @@
+{
+  "title": "你们还不认识吧 · 开场接话示例",
+  "size": [
+    1280,
+    720
+  ],
+  "fps": 25,
+  "sources": {
+    "bus": {
+      "file": "bus.mp4",
+      "title": "暗恋巴士",
+      "page": "https://www.youtube.com/watch?v=XCv_mcneglQ",
+      "rights": "节目片段再发布授权待核实"
+    },
+    "love": {
+      "file": "love.mp4",
+      "title": "如果爱",
+      "page": "https://www.youtube.com/watch?v=W1glvpT5ejg",
+      "rights": "节目片段再发布授权待核实"
+    },
+    "world": {
+      "file": "world.mp4",
+      "title": "小品的世界",
+      "page": "https://www.youtube.com/watch?v=MvKCZAMrL10",
+      "rights": "节目片段再发布授权待核实"
+    }
+  },
+  "shots": [
+    {
+      "src": "bus",
+      "start": 24.37,
+      "end": 25.98,
+      "text": "你是不是喜欢这个女孩啊",
+      "crop": [
+        333,
+        0,
+        1440,
+        810
+      ]
+    },
+    {
+      "src": "world",
+      "start": 104.333,
+      "end": 105.021,
+      "text": "啊 那倒不是",
+      "crop": [
+        470,
+        0,
+        1888,
+        1062
+      ]
+    },
+    {
+      "src": "love",
+      "start": 159.57,
+      "end": 161.445,
+      "text": "我想向她求婚",
+      "crop": [
+        720,
+        0,
+        1200,
+        676
+      ],
+      "speed": 1.125
+    },
+    {
+      "src": "bus",
+      "start": 32.236,
+      "end": 33.22,
+      "text": "你们还不认识吧",
+      "crop": [
+        364,
+        0,
+        1432,
+        806
+      ],
+      "tail": 0.08
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "拼好剧 · 跨剧台词混剪"
+  short_description: "用不同作品的原声台词接出新剧情，踩点剪辑并导出带字幕的视频"
+  default_prompt: "用 $pinhaoju 把几部作品的原声台词剪成一场有反转的新对话，直接交付可播放的成片。"
