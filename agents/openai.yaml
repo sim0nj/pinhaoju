@@ -1,4 +1,4 @@
 interface:
-  display_name: "拼好剧 · 跨剧台词混剪"
-  short_description: "用真实台词剪出意外接话，按参考片节奏衔接押韵对白和群舞"
-  default_prompt: "用 $pinhaoju 按参考片的节奏重剪《喜人奇妙夜》，让对白接词押韵、动作接住包袱，交付视频和完整混音。"
+  display_name: "拼好剧 · 跨片对白混剪"
+  short_description: "让电影、剧集、综艺和自录视频里的人隔空接话，用原声剪出新故事"
+  default_prompt: "用 $pinhaoju 从我提供的素材里找能互相接话的原声，让不同场景里的人聊成一个故事，剪好后给我视频和完整混音。"

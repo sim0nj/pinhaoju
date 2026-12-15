@@ -1,6 +1,6 @@
 # 本地剪辑工具
 
-在新工作目录里运行，`S` 指向本 Skill 的 scripts 目录。下文按默认安装路径举例。不会从示例链接下载节目。
+在新工作目录里运行，`S` 指向本 Skill 的 scripts 目录。下文按默认安装路径举例。所有剪辑单读取本地素材，示例中的出处链接仅作记录。
 
 ## 准备
 
@@ -20,8 +20,8 @@ uv run --offline --no-project --python 3.12 --with imageio-ffmpeg --with numpy -
 ## 查台词
 
 ```sh
-python3 "$S/lines.py" bus=bus.srt world=world.vtt love=love.json --out lines.tsv
-python3 "$S/lines.py" --find '喜欢|求婚|认识|不是' --context 1 bus=bus.srt world=world.vtt love=love.json
+python3 "$S/lines.py" past=past.srt now=now.vtt --out lines.tsv
+python3 "$S/lines.py" --find '拍|相册|看这儿' --context 1 past=past.srt now=now.vtt
 ```
 
 输入用 UTF-8，JSON 支持 Whisper 的 segments 对象或段数组。每个标签对应一个版本。表中依次是标签、原句编号、开始秒、结束秒和文本。检索支持正则，邻接上下文按文件去重。VTT 保留行内标签，时间码未应用 X-TIMESTAMP-MAP。对照视频核实同步。
@@ -30,7 +30,10 @@ python3 "$S/lines.py" --find '喜欢|求婚|认识|不是' --context 1 bus=bus.s
 
 ## 编写剪辑单
 
-把 [example.json](../assets/example.json) 复制到工作目录，按实际素材写 `plan.json`。示例基于《暗恋巴士》《小品的世界》《如果爱》的特定版本，全片素材未随包提供。更换片源后重查时间码、尺寸和取景。
+选择一份剪辑单复制到工作目录，命名为 `plan.json`。两份示例都只提供剪辑安排，实际视频需要另备。按手头素材调整文件名、时间码、字幕和取景。
+
+- [dialogue.json](../assets/dialogue.json) 演示两段自录视频轮流接话。按原示例拍摄时，`past.mp4` 至少 6.4 秒，`now.mp4` 至少 6.8 秒，两个文件都带原声。片尾字幕消失后仍保留真实画面。
+- [example.json](../assets/example.json) 演示三部作品之间的接话、变速和裁切。时间码对应《暗恋巴士》《小品的世界》《如果爱》的特定版本。
 
 - `title` 是片名，`size` 为偶数宽高，默认 `[1920,1080]`，竖版可用 `[1080,1920]`。`fps` 默认为 25，使用整数帧率。选择与原素材接近的帧率。
 - `sources` 把自定标签映射到对象。`file` 为本地视频路径，按剪辑单所在目录解析。若音频单独保存，加 `audio` 指向同版同起点的音轨。用 `title`、`page`、`rights` 记录名称、公开出处和授权状态。
