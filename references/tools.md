@@ -67,15 +67,37 @@ python3 "$S/pace.py" cut-v1
 
 若从已切好的工程再次取材，成片 SRT 给出的是整片时间。先减去该镜头的成片起点，换算为片段自己的时间码，再写入新计划的 start 和 end。
 
+## 按参考安排舞段
+
+剪[对白与副歌](encore.md)里的双副歌时，先看目标帧数和配乐参数。有剪辑单或工程后，再核对一次。
+
+```sh
+M="$S/../assets/encore.json"
+python3 "$S/pace.py" --map "$M"
+python3 "$S/pace.py" plan.json --map "$M"
+python3 "$S/pace.py" cut-v1 --map "$M"
+python3 "$S/pace.py" --map "$M" --bpm 120 --fps 30
+```
+
+- 换参考时复制节奏表到工作目录。按成片绝对秒填写每段 `cuts`，最后一项是出点。可选的 `break` 为伴奏收掉和恢复的秒数，可以跨过画面出点。对白和动作另排，节奏表不会修改工程。
+- 只有新歌从同一拍起、乐句拍数也相同时才用 `--bpm`。换算时所有时间乘以原 BPM 除以新 BPM，再将各个边界取整到帧。新歌有前奏、变速或不同乐句时，按实听重填。核对已有工程时自动取工程帧率，省略 `--fps`。
+- 对无留帧的静音动作，可用 `speed = (end - start) × fps / 目标帧数` 估算速度。动作不自然就换入出点或换镜头。数拍和对白按原声气口剪。
+- 检查器把每个目标起点和显式关闭原声的镜头逐一匹配，允许前后相差一帧，另查末镜结束。剪辑单用 `mute: true`，工程用 `sourceAudio: false`。例如 25 fps 下应在 01:21.92 切，实际在 01:22.08，就晚了四帧。若下个切点已对齐，只调整共用这个切口的两镜。这里不分析音轨，仍要回听停奏和查看动作。
+
 ## 伴奏
 
 不填顶层 `music` 就只保留原声。使用文件时可写 `"music":{"file":"score.wav","start":0,"gain_db":-12,"title":"曲名","rights":"来源及授权情况"}`。也支持 `page`。从 start 起应覆盖全片，脚本不自动循环。默认压低 12 dB，渲染还会随对白压低伴奏。需要落差大的停顿和舞段时先做音量包络，再调整增益。
 
-可选的原创 120 BPM 喜剧律动使用 numpy、scipy 和 soundfile。下面为 30 秒示例，停奏区间按成片秒数填写。它输出主奏混音 score.wav、鼓轨 drums.wav、乐器轨 band.wav。总长至少 6 秒。最好把生成长度留足最终帧取整，停点和尾音按对白重排。
+可选的合成器乐伴奏使用 numpy、scipy 和 soundfile，默认 120 BPM，四四拍。输出配乐混音 score.wav、鼓轨 drums.wav、乐器轨 band.wav。总长至少 6 秒，按取整后的成片时长留足。下面两条命令分别生成短版和 115 BPM 双副歌版。
 
 ```sh
 python3 "$S/groove.py" --seconds 30 --breaks 4.5:5.5,22:23 --end-hit 29 --out score
+python3 "$S/groove.py" --seconds 165.44 --bpm 115 --chorus 64.696:90.73,139.826:165.44 --breaks 90.73:91.65 --verse-db -11 --out dance
 ```
+
+`--chorus` 让副歌从最近的小节首拍起，铜管在同一乐句重复 1.5 拍和 2.5 拍的对答。`--breaks` 精确指定停奏区间。参数都用成片秒数。示例生成新伴奏，未包含参考原曲或实剪用的乐器音源。
+
+第二条命令的 `--verse-db -11` 会把副歌以外的配乐降低 11 dB，进舞前用 0.22 秒抬起，出舞后用 0.12 秒收回。第一段在 90.73 秒停奏，91.16 秒先进人声，91.65 秒再让伴奏回来。剪辑单里用 `"music":{"file":"dance/score.wav","gain_db":-3}` 试听，初始音量相当于对白下 −14 dB、舞段 −3 dB。渲染器还会随对白压低音乐，听清接词和尾字后再定音量。若已在别处做好全片配乐音量，先用 `gain_db: 0`。
 
 ## 构建、预览和交付
 
@@ -89,4 +111,16 @@ python3 "$S/sync.py" cut-v1 --out sync-v1.json
 - build 使用新目录，输出预裁切的 MKV、48 kHz 音轨、ASS 和 SRT 字幕、`edit.json`、`assets-manifest.json`、`timeline.json`。改剪辑单后构建新版本。如果只有字幕需要改动，可在 standard 试片后直接改工程的 `captions/chain.ass`，同时更新 SRT，再导出 final。已存在的同名成片受到保护。
 - standard 用于审片，保持帧率，长边最多 1280。高于 30 fps 时直接用 final。final 默认全量检查，生成 `renders/final.mp4` 和首帧 `final.jpg`。查看 `reports/contact-sheet.jpg` 和 `reports/render-report.json` 的检查项、警告、响度与 `releaseReady`。不要用已有旧工程的旧成片充当新输出。
 - sync 是可选的音频复核，需 numpy 和 scipy。对本工具生成的预剪 MKV 硬切工程，在计划时间前后 250 ms 比较每段原声和成片。可加 `--video 路径` 指定试片。检查 `matched`、`undetermined`、`skipped` 和 `measuredMaxAbsOffsetMs`。退出 0 表示可测段取得可靠匹配，偏移量还要看数值。超过一帧或逐渐偏移就排查帧率、采样率、切点和音轨版本。结果不确定时回听。
-- 交付便携工程时，保留时间线、镜头表、来源、预剪素材、字体及其许可、字幕和检查结果。另附本 Skill 的 `scripts/renderer` 连同 MIT 许可。可用 `node renderer/render_project.js cut-v1 --profile final --validation full --json` 在没有旧成片的新副本中导出。排除 `.qiaocut` 缓存。渲染模块来自[向阳乔木 qiaomu-cut](https://github.com/joeseesun/qiaomu-cut-skill)，字体为 [Adobe 思源黑体](https://github.com/adobe-fonts/source-han-sans)，许可见 [LICENSE-font.txt](../assets/LICENSE-font.txt)。
+- 交付便携工程时，保留时间线、镜头表、来源、预剪素材、字体及其许可和字幕。打包副本把已去除私有路径的检查结果放在 `checks/`，排除 `reports/`、`renders/` 和 `.qiaocut/`。另附本 Skill 的 `scripts/renderer` 连同 MIT 许可。解压到新目录，用 `node renderer/render_project.js cut-v1 --profile final --validation full --json` 验证首次导出。渲染模块来自[向阳乔木 qiaomu-cut](https://github.com/joeseesun/qiaomu-cut-skill)，字体为 [Adobe 思源黑体](https://github.com/adobe-fonts/source-han-sans)，许可见 [LICENSE-font.txt](../assets/LICENSE-font.txt)。
+
+## 提取成片音频
+
+从最终 MP4 的 AAC 音轨直接复制 M4A，保留对白、现场声、音效与配乐。需要 MP3 时再转码。文件名注明版本，把纯配乐单独标明。以下两条校验命令的音频解码散列应相同。
+
+```sh
+V=cut-v1/renders/final.mp4
+ffmpeg -n -v error -i "$V" -map 0:a:0 -vn -c:a copy cut-v1-mix.m4a
+ffmpeg -n -v error -i "$V" -map 0:a:0 -vn -c:a libmp3lame -b:a 320k cut-v1-mix.mp3
+ffmpeg -v error -i "$V" -map 0:a:0 -f hash -
+ffmpeg -v error -i cut-v1-mix.m4a -map 0:a:0 -f hash -
+```

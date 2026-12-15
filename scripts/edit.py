@@ -138,17 +138,19 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     (dst / "chain.srt").write_text(srt, encoding="utf-8")
 
 
-def picture(shot, w, h, fps, count, speed):
+def picture(shot, w, h, fps, count, speed, offset=0):
     crop = ""
     if "crop" in shot:
         x, y, cw, ch = shot["crop"]
         require(all(type(n) is int and n >= 0 for n in (x, y, cw, ch)) and min(cw, ch) > 0,
                 "crop 为非负整数 [x,y,宽,高]，宽高必须大于零")
         crop = f"crop={cw}:{ch}:{x}:{y},"
+    # fps sets one tick per frame. Converting N through seconds can round a
+    # frame down, duplicating timestamps and extending the overlay by a frame.
     return (f"setpts=(PTS-STARTPTS)/{speed},fps={fps},{crop}"
             f"scale={w}:{h}:force_original_aspect_ratio=increase:flags=lanczos,crop={w}:{h},"
             f"setsar=1,format=yuv420p,tpad=stop_mode=clone:stop={count},"
-            f"trim=end_frame={count},setpts=N/{fps}/TB")
+            f"trim=end_frame={count},setpts=N+{offset}")
 
 
 def segment(ff, media, shot, path, count, w, h, fps, speed):
@@ -172,8 +174,8 @@ def segment(ff, media, shot, path, count, w, h, fps, speed):
         a, b = [near(sec(ins[k]) * fps) for k in ("at", "until")]
         require(prev <= a < b <= count, "插入画面须按时间排列且落在本镜头内")
         idx = add(media[ins["src"]][0], ins["start"], (b-a)/fps)
-        part = picture(ins, w, h, fps, b-a, 1)
-        graph.append(f"[{idx}:v:0]{part},setpts=PTS+{a}/{fps}/TB[ins{i}]")
+        part = picture(ins, w, h, fps, b-a, 1, offset=a)
+        graph.append(f"[{idx}:v:0]{part}[ins{i}]")
         graph.append(f"[{label}][ins{i}]overlay=enable='between(n,{a},{b-1})':eof_action=repeat:repeatlast=1[v{i}]")
         prev, label = b, f"v{i}"
 

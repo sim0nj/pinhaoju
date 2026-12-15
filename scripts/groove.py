@@ -1,6 +1,5 @@
-"""Original instrumental for the cross-cut skit. 120 bpm / 48 kHz.
-Usage: python groove.py --bars 36 [--seconds 71.72] [--breaks 12:12.4,30:31.5]
-The intro accents always land on 0 and 2 s. Ends on a button with room for its tail.
+"""Original 4/4 instrumental, stereo 48 kHz. All time ranges use output seconds.
+Usage: python groove.py --bpm 115 --seconds 30 --chorus 16.7:29 --out take1
 """
 import argparse, functools, math
 from pathlib import Path
@@ -9,24 +8,60 @@ import scipy.signal as sig
 import soundfile as sf
 
 ap=argparse.ArgumentParser()
-ap.add_argument('--bars',type=int,default=36)
+ap.add_argument('--bpm',type=float,default=120,help='Quarter notes per minute (default: 120)')
+ap.add_argument('--bars',type=int,default=36,help='Number of four-beat bars (default: 36)')
 ap.add_argument('--seconds',type=float,help='Override length; the ending hit defaults to the last whole beat with at least .74 s of tail')
 ap.add_argument('--end-hit',type=float)
 ap.add_argument('--breaks',default='',help='Drop the band out in these time ranges: 12:12.5,25:26')
+ap.add_argument('--chorus',default='',help='Dance sections in seconds, e.g. 16.7:28,38:50. Starts snap to the nearest bar.')
+ap.add_argument('--verse-db',type=float,default=0,help='Lower the backing track outside --chorus by this many dB, e.g. -11. Default: 0.')
 ap.add_argument('--out',default='.')
 ap.add_argument('--seed',default=8831,type=int)
 args=ap.parse_args()
 S=48000; PI=math.pi; TAU=2*PI
-D=args.seconds or args.bars*2
-H=args.end_hit if args.end_hit is not None else math.floor((D-.74)*2)*.5
-breaks=[tuple(map(float,p.split(':'))) for p in args.breaks.split(',') if p]
+if not math.isfinite(args.bpm) or args.bpm <= 0:
+ ap.error("--bpm must be a positive finite number.")
+BEAT=60/args.bpm
+BAR=4*BEAT
+STEP=BEAT/4
+if not math.isfinite(BAR) or STEP*S < 1:
+ ap.error("--bpm is outside the representable tempo range.")
+D=args.seconds if args.seconds is not None else args.bars*BAR
+if not math.isfinite(D) or D<6:
+ ap.error("Use a duration of at least 6 seconds.")
+H=args.end_hit if args.end_hit is not None else math.floor((D-.74)/BEAT)*BEAT
+if args.end_hit is None and H<5:
+ H=5.0
+if not 5 <= H <= D-.1:
+ ap.error("Place the ending accent from 5 s to duration - 0.1 s.")
+def ranges(spec,flag):
+ if not spec:return []
+ result=[]
+ for pair in spec.split(','):
+  try:a,b=map(float,pair.split(':'))
+  except ValueError:ap.error(f"{flag} expects start:end pairs separated by commas.")
+  if not (0<=a<b and math.isfinite(b)):
+   ap.error(f"{flag} needs finite times with 0 <= start < end.")
+  result.append((a,b))
+ return result
+breaks=ranges(args.breaks,'--breaks')
+BARS=math.ceil(D/BAR) if args.seconds is not None else args.bars
+dance={}
+windows=[]
+if not math.isfinite(args.verse_db) or args.verse_db>0 or (args.verse_db and not args.chorus):
+ ap.error("--verse-db requires --chorus and a finite gain of 0 dB or less.")
+for a,b in ranges(args.chorus,'--chorus'):
+ first=round(a/BAR)
+ if first*BAR>=min(b,D) or a>=D:
+  ap.error("No downbeat in --chorus after snapping its start to the nearest bar.")
+ windows.append((first*BAR,min(b,D)))
+ for bar_index in range(first,math.ceil(min(b,D)/BAR)):
+  dance[bar_index]=(bar_index-first,b)
 out=Path(args.out)
-if not (D >= 6 and 5 <= H <= D - .1):
- ap.error("Use at least 6 seconds and place the ending accent from 5 s to duration - 0.1 s.")
 if any((out / fn).exists() for fn in ('score.wav', 'drums.wav', 'band.wav')):
  ap.error("Choose a new output directory. A score or stem already exists.")
 out.mkdir(parents=True,exist_ok=True)
-N=int(round(S*D));BARS=math.ceil(D/2)
+N=int(round(S*D))
 rng=np.random.default_rng(args.seed)
 rr=rng.uniform
 def tvec(d):return np.arange(round(d*S))/S
@@ -160,20 +195,22 @@ G=(31,(58,62,65,69)); C=(36,(58,62,64,69)); F=(29,(57,60,64,67))
 D7=(38,(54,60,65,69)); A=(33,(55,60,64,67)); BB=(34,(57,60,62,65))
 Eb=(39,(55,58,62,65)); D9=(38,(54,60,63,69))
 cycle=[G,C,G,C,G,C,F,D7,G,C,G,C,Eb,BB,A,D9]
-# Two sparse pickups and the punchline.
-hit('kick',.002,.96,sw=0); hit('clap',0,.42,.12);low(.001,31,.46,.30,-2,True)
-brass(.002,[53,58,62,67],.33,.17,1)
-guitar(.006,G[1],.168,.102)
-hit('rim',2,.64);hit('kick',2,.66);low(2,38,.44,.16,3,True)
-brass(2,[54,60,63,69],.255,.34,4.65)
-hit('tom144',3.622,.285,.25);hit('tom112',3.75,.36,-.16);hit('hh',3.875,.13)
-fills=[[0,6,7,10,12,14],[0,3,6,8,10,13,15],[0,2,4,6,9,11,14],[0,3,6,8,11,13,14,15]]
+# The intro leaves space for dialogue unless the dance starts immediately.
+if 0 not in dance:
+ hit('kick',.002,.96,sw=0); hit('clap',0,.42,.12);low(.001,31,.46,.30,-2,True)
+ brass(.002,[53,58,62,67],.33,.17,1)
+ guitar(.006,G[1],.168,.102)
+if 1 not in dance and BAR<H:
+ hit('rim',BAR,.64);hit('kick',BAR,.66);low(BAR,38,.44,.16,3,True)
+ brass(BAR,[54,60,63,69],.255,.34,4.65)
+ if 2*BAR<=H:
+  hit('tom144',29*STEP-.003,.285,.25);hit('tom112',30*STEP,.36,-.16);hit('hh',31*STEP,.13)
 bnotes=[
  [(0,0,.34),(3,12,.102),(5,0,.105),(6,7,.17),(8,0,.22),(10,12,.114),(12,10,.16),(14,7,.15),(15,5,.08)],
  [(0,0,.34),(3,12,.09),(4,0,.16),(6,7,.19),(8,0,.21),(11,12,.112),(12,10,.16),(14,4,.17)],
  [(0,0,.47),(4,12,.16),(6,0,.095),(7,3,.104),(8,5,.214),(10,7,.195),(13,10,.13),(15,12,.085)],
  [(0,0,.32),(3,12,.086),(5,0,.095),(6,4,.166),(8,7,.245),(11,12,.11),(13,10,.10),(14,7,.145)]]
-def timing(t,k):return t+k*.125+( .007 if k%2 else 0)
+def timing(t,k):return t+k*STEP+(.007 if k%2 else 0)
 def hook(t,q,hot=False):
  # Short syncopated calls. No held melody runs over the lead dialogue.
  calls=[
@@ -184,14 +221,32 @@ def hook(t,q,hot=False):
  for k,ns,d in calls[q]:
   when=timing(t,k)
   if when<H-.17:brass(when,ns,.226 if hot else .159,d,.5 if d>.15 else 0)
-for b in range(2,BARS):
- t=b*2;i=b-2;q=i%4;bar=i%16;last=b>=BARS-4
+def dance_hook(t,index,ch,stop):
+ # Pickup half a beat before bar nine, then alternate 1.5 and 2.5 beats.
+ phrase=index%12
+ if phrase<8:
+  notes=(0,3,6,11) if phrase%2==0 else (0,6,10,14)
+ else:
+  notes=(4,14) if phrase<11 else (4,8,12)
+ for k in notes:
+  when=t+k*STEP
+  if when<min(stop,H-.17):
+   strong=k in (0,4,6,14)
+   voicing=ch if k in (0,4,10) else (*ch[1:],ch[0]+12)
+   brass(when,voicing,.246 if strong else .168,.36*BEAT if strong else .18*BEAT)
+for b in range(BARS):
+ if b<2 and b not in dance:continue
+ t=b*BAR;i=b-2;q=i%4;bar=i%16;last=b>=BARS-4
  if t>=H-.12:break
- if last:q=b-(BARS-4);root,ch=[G,C,G,D7][q]
+ if b in dance:
+  index,stop=dance[b]
+  bar=index%8;q=bar%4
+  root,ch=[G,C,G,D7][q]
+ elif last:q=b-(BARS-4);root,ch=[G,C,G,D7][q]
  else:root,ch=cycle[bar]
  thin=bar in (8,9) and not last
  fill=(bar%4==3) or (q==3 and last)
- off=(bar==7 or bar==15) and not last
+ off=(bar==7 or bar==15) and not last and b not in dance
  def on(k):return timing(t,k)<H-.105 and not(off and k>12)
  def perc(tag,k,v,p=0,jitter=.002):
   if on(k):hit(tag,timing(t,k),v,p,jitter)
@@ -222,8 +277,8 @@ for b in range(2,BARS):
   if interval==4 and root==31:interval=3
   if root==29 and interval==10:interval=9
   if root==39 and interval==10:interval=9
-  if k==15 and not last:interval=cycle[(bar+1)%16][0]+(12 if root<33 else 0)-root-1
-  low(timing(t,k),root+interval,.47 if interval==0 else .373,min(hold,max(.05,H-.045-timing(t,k))),-2 if k==0 and q==0 else 0,interval>=10)
+  if k==15 and not last and b not in dance:interval=cycle[(bar+1)%16][0]+(12 if root<33 else 0)-root-1
+  low(timing(t,k),root+interval,.47 if interval==0 else .373,min(hold*2*BEAT,max(.05,H-.045-timing(t,k))),-2 if k==0 and q==0 else 0,interval>=10)
  if not thin or q==1:
   for k in [[2,6,9,11,14],[2,5,7,10,14],[2,6,10,11,14],[2,6,10,13,15]][q]:
    if on(k):guitar(timing(t,k),ch,.141 if k%2==0 else .094,.091 if k%2==0 else .04,k%2)
@@ -232,14 +287,15 @@ for b in range(2,BARS):
  if bar>=2 or last:
   for k in [0,7,12] if thin else [0,7]:
    if on(k):chordpad(timing(t,k),ch,.097 if thin else .073,min(.45,H-timing(t,k)-.035))
- if last or bar in [0,5,10]:hook(t,q,last)
+ if b in dance:dance_hook(t,index,ch,stop)
+ elif last or bar in [0,5,10]:hook(t,q,last)
  elif bar in [3,6,11,14] and on(10):
-  brass(t+1.25,ch,.14,.135)
-  if on(13):brass(t+1.63,ch,.15,.142,1)
+  brass(t+10*STEP,ch,.14,.135)
+  if on(13):brass(t+13*STEP+.005,ch,.15,.142,1)
  if off:
-  low(t+1.5,38,.3,.099,3);brass(t+1.50,D9[1],.165,.139,2)
+  low(t+3*BEAT,38,.3,.099,3);brass(t+3*BEAT,D9[1],.165,.139,2)
 # Final stop and a tight, descending lead-up to the last chord.
-for n,step in enumerate([.375,.25,.125]):
+for n,step in enumerate([3*STEP,2*STEP,STEP]):
  hit('tom'+str([143,116,92][n]),H-step,.318,[.35,0,-.4][n])
 hit('kick',H,.956);hit('snare',H,.57);hit('clap',H,.418);hit('crash',H,.21,-.12)
 low(H,31,.54,.39,-2,True);brass(H,[53,58,62,67,74],.322,.302,2.9)
@@ -254,7 +310,8 @@ def room(bus,wet=.14,rt=.55,delay=0.):
   for dt,g in [(0.017+.005*i,.31),(.035-.003*i,.21),(.062+.009*i,.14)]:
    k=round(S*dt);bus[k:,i]+=g*wet*dry[:-k,1-i]
   if delay:
-   k=round(S*.375);bus[k:,i]+=delay*fil(dry[:-k,1-i],3300)
+   k=round(S*3*STEP)
+   if k<N:bus[k:,i]+=delay*fil(dry[:-k,1-i],3300)
 room(drum,.137,.62)
 room(keys,.167,.81,.095);room(riffs,.248,.865,.095)
 def process(bus,lo,hi,g):
@@ -265,7 +322,7 @@ process(drum,30,16700,1.08);process(bass,33,6200,1.22)
 process(keys,160,11900,.96);process(riffs,176,11700,1.05)
 # Gentle bass ducking opens the downbeat.
 t=np.arange(N)/S
-bass*=np.where(t>4,1-.215*np.exp(-(t%.5)/.065),1)[:,None]
+bass*=np.where(t>2*BAR,1-.215*np.exp(-(t%BEAT)/.065),1)[:,None]
 bass*=1.013;keys*=.886;riffs*=.848
 env=np.ones(N)
 for a,b in breaks:
@@ -276,10 +333,22 @@ full=drum+bass+keys+riffs
 # Stereo linked, shared master saturation is distributed among the stems.
 level=np.maximum(abs(full[:,0]),abs(full[:,1]))
 env*=np.tanh(level*.99)/(np.maximum(level,1e-8)*.99)
-gain=.852/np.max(level*env)
+peak=np.max(level*env)
+if not peak>0:ap.error("No music left after applying --breaks.")
+gain=.852/peak
+if args.verse_db:
+ # Keep the chorus level intact. Lift over the last 220 ms of the count-in,
+ # then settle under the next line. All stems share the same gain curve.
+ lift=np.zeros(N,dtype='f')
+ for a,b in windows:
+  span=slice(max(0,math.floor((a-.22)*S)),min(N,math.ceil((b+.12)*S)))
+  u=t[span]
+  ramp=np.clip(np.minimum((u-a)/.22+1,(b-u)/.12+1),0,1)
+  np.maximum(lift[span],ramp,out=lift[span])
+ env*=np.power(10.,args.verse_db*(1.-lift)/20)
 en=(env*gain).astype('f')[:,None]
 for name,wave in [('score',full),('drums',drum),('band',bass+keys+riffs),('bass',bass),('chords',keys),('horns',riffs)]:
  w=wave*en
  if name in ['score','drums','band']:sf.write(out/(name+'.wav'),w,S,subtype='PCM_24')
  print(name,'peak / rms',round(20*np.log10(abs(w).max()),2),round(10*np.log10((w**2).mean()),2))
-print(D,'seconds, final accent',H)
+print(D,'seconds, final accent',H,'seconds, BPM',args.bpm)
