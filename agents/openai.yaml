@@ -1,4 +1,4 @@
 interface:
   display_name: "拼好剧 · 跨片对白混剪"
   short_description: "让电影、剧集、综艺和自录视频里的人隔空接话，用原声剪出新故事"
-  default_prompt: "用 $pinhaoju 从我提供的素材里找能互相接话的原声，让不同场景里的人聊成一个故事，剪好后给我视频和完整混音。"
+  default_prompt: "用 $pinhaoju 把不同场景的原声剪成一个越聊越离谱的故事，素材不够就主动补找自带梗的经典影视剧和综艺片段，给我成片和完整混音。"

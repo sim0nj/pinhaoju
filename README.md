@@ -124,6 +124,18 @@ python3 "$P/scripts/edit.py" doctor
 | 想跟参考片的节奏 | “先听「参考.mp4」在哪儿停乐、哪儿切回对白。照这个节奏重剪素材目录里的视频，不要用参考片的画面和声音。” |
 | 想换题材 | “把小时候和今年回家的两段录像接起来，让妈妈今天的动作回答我小时候的问题。保留笑声，不加旁白。” |
 
+## 想换热门 BGM，怎么听出哪首更合适
+
+```text
+用 $pinhaoju 保留上一版，查近期抖音热歌，挑三首实际试剪。
+用同一段对白和画面，听完第一句、看完两次动作，再听舞后谁接话。
+给我带歌名的连播对照，选最合适的一首重新剪全片，附完整混音。
+```
+
+《麻烦你转告病毒》试了三首歌。两首都是 128 BPM，两次指人也都对得上。区别出现在医生说“B-box”前的半秒。《你很哇塞》的上一句还在唱，《光头强小曲》刚好让开，医生一张嘴，就像在给病人那串“不不不”报幕。
+
+选完歌，才重新安排结尾。病人请医生“转告病毒”，刘备隔空接了句“接着奏乐，接着舞”。手指第三次伸出来时，轮到医生自己跳。详见[三首歌的试剪对照与成片时间线](references/music.md#三曲实剪与定剪)。
+
 ## 拿到成片和音频
 
 让 Codex 给出实际文件路径。比如工程叫 `cut-v1`，就可以在 `cut-v1/renders/final.mp4` 看成片，在 `cut-v1/renders/final.jpg` 找到封面。要继续改片，保留整个工程目录和原片。
@@ -170,6 +182,8 @@ ffmpeg -n -v error -i cut-v1/renders/final.mp4 -map 0:a:0 -vn -c:a copy cut-v1-m
 </details>
 
 - [接话与节奏](references/story.md) · 跨剧喜剧、悬疑、访谈和家庭录像怎么选句。
+- [逐帧拆解参考片](references/frame-study.md) · 比较六个账号怎样用动作、反应和停顿接话。
+- [选曲与全程律动](references/music.md) · 什么时候铺底，什么时候让台词叫出音乐，如何试剪三首歌。
 - [本地剪辑工具](references/tools.md) · 查字幕、写剪辑单、调音乐、查音画同步和打包工程。
 
 渲染模块来自向阳乔木的 [qiaomu-cut](https://github.com/joeseesun/qiaomu-cut-skill)，使用 [MIT 许可](scripts/renderer/LICENSE)。随附的 Adobe 思源黑体使用 [SIL Open Font License 1.1](assets/LICENSE-font.txt)。发布成片前，请确认片源和音乐的使用授权。
